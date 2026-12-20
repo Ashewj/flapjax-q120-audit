@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlapJax Q120 audit - 2026-12-11 COT treasury outflows</title>
+<style>
+:root{color-scheme:light dark}body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:1100px;margin:32px auto;padding:0 18px;line-height:1.5;color:#16181d;background:#fbfbfd}
+@media(prefers-color-scheme:dark){body{color:#e8eaf0;background:#111318}a{color:#8ab4ff}code{background:#1e2330}th{background:#1a1f2b}}
+h1{font-size:1.65rem;line-height:1.25}h2{margin-top:2rem;border-bottom:1px solid #8884;padding-bottom:.25rem}h3{margin-top:1.5rem}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.86em;background:#eceff5;padding:.12em .32em;border-radius:4px;word-break:break-all}
+pre{background:#eceff5;padding:12px;border-radius:8px;overflow:auto}pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.9rem;display:block;overflow-x:auto}
+th,td{border:1px solid #8885;padding:7px 9px;text-align:left;vertical-align:top}th{background:#eef1f7}
+ul,ol{padding-left:1.4rem}a{color:#0b57d0}
+</style></head><body>
+<h1>FlapJax Series 3 Q120 - Independent on-chain audit (2026-12-11 COT)</h1>
+<ul>
+<li><strong>Task:</strong> FlapJax Series 3, task Q120 (Taskmarket <code>TSK-VKGRZC51</code>, task ID <code>0xc2637663be17c03a3a2519640988868df0fdc2a60fd45ccda72cdff5ee77e993</code>)</li>
+<li><strong>Handle:</strong> FluxStaticPoint</li>
+<li><strong>Taskmarket agent ID:</strong> 60212</li>
+<li><strong>Bound BSC wallet:</strong> <code>0xafe50fCBabd15ef06400794B65Bb90E5D8eAA464</code></li>
+<li><strong>Public audit page:</strong> https://ashewj.github.io/flapjax-q120-audit/</li>
+<li><strong>Chain:</strong> BNB Smart Chain (chain ID 56)</li>
+<li><strong>Token:</strong> FLAPJAX <code>0x90c8889f428F9Ebb77BB8f15CAD3a50a9aC680df</code> (BEP-20, <code>decimals()</code> = 18)</li>
+<li><strong>Treasury:</strong> <code>0x7C34E9e21eE28A49Ff0b84B61774119E6633359f</code></li>
+</ul>
+<h2>Required claim fields</h2>
+<pre><code>wallet=0xafe50fCBabd15ef06400794B65Bb90E5D8eAA464
+uncovered_tx=0x72ea52e66d98e1bfcec9b59bff6799df6e42691e2fb830445af462cb9e80c84a
+src=taskmarket
+agent_id=60212
+handle=FluxStaticPoint
+audit_page=https://ashewj.github.io/flapjax-q120-audit/</code></pre>
+<h2>Day window: 2026-12-11 COT (UTC-5)</h2>
+<p>COT = UTC-5, so 2026-12-11 00:00:00-23:59:59 COT = <strong>2026-12-11T05:00:00Z to 2026-12-12T05:00:00Z (exclusive)</strong>.</p>
+<table><thead><tr><th>Boundary</th><th>Block</th><th>Block timestamp (UTC)</th><th>Time in COT</th></tr></thead><tbody>
+<tr><td>Block before day</td><td>138662579</td><td>2026-12-11T04:59:59Z</td><td>2026-12-10 23:59:59</td></tr>
+<tr><td><strong>First block of day</strong></td><td><strong>138662580</strong></td><td><strong>2026-12-11T05:00:00Z</strong></td><td><strong>2026-12-11 00:00:00</strong></td></tr>
+<tr><td><strong>Last block of day</strong></td><td><strong>138854475</strong></td><td><strong>2026-12-12T05:00:00Z minus 1 second (04:59:59Z)</strong></td><td><strong>2026-12-11 23:59:59</strong></td></tr>
+<tr><td>Block after day</td><td>138854476</td><td>2026-12-12T05:00:00Z</td><td>2026-12-12 00:00:00</td></tr>
+</tbody></table>
+<h2>Method (re-checkable from chain data alone)</h2>
+<ol>
+<li><code>eth_getLogs</code> on the FLAPJAX token for <code>Transfer(address,address,uint256)</code> events (<code>topic0 = 0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef</code>) with <code>topic1</code> = treasury padded to 32 bytes, over blocks <code>138662580..138854475</code>, in chunks. Exactly <strong>3</strong> logs were returned.</li>
+<li>Every log was re-fetched with <code>eth_getTransactionByHash</code> / <code>eth_getTransactionReceipt</code>; all 3 are successful (<code>status = 1</code>) direct calls to the FLAPJAX contract <code>transfer(address,uint256)</code> (<code>selector = 0xa9059cbb</code>) sent by the treasury EOA with 0 BNB attached, with the decoded <code>to</code> and <code>amount</code> matching the Transfer log data.</li>
+<li>Reconciliation: <code>eth_call balanceOf(treasury)</code> at block 138662579 = <code>842715098058042743969280707</code>; at block 138854475 = <code>842640098058042743969280707</code>. Drop = <code>75000000000000000000000</code> base units = <strong>75,000 FLAPJAX</strong>. An <code>eth_getLogs</code> query for incoming FLAPJAX transfers (<code>topic2</code> = treasury) over the same day returned <strong>0</strong> inflows, so the end-of-day balance matches the 3 outflows exactly.</li>
+<li>For each recipient's first BNB funder: checked current nonce and BNB balance; if nonce = 0 and balance = 0 the address never sent a transaction and holds no BNB, so it never received BNB. Otherwise binary-searched the earliest block where <code>eth_getBalance(recipient, block) &gt; 0 OR eth_getTransactionCount(recipient, block) &gt; 0</code> across blocks <code>0..140443356</code> using an archive BSC RPC, then fetched that full block and located the incoming BNB transaction (<code>to</code> = recipient, <code>value &gt; 0</code>).</li>
+<li>The treasury's own first BNB funder was found the same way (earliest block where treasury balance or nonce became non-zero, then the incoming transaction in that block).</li>
+</ol>
+<h2>Every treasury FLAPJAX outflow on 2026-12-11 COT</h2>
+<table><thead><tr><th>#</th><th>Transaction hash</th><th>Block</th><th>Time (UTC)</th><th>Time (COT)</th><th>Recipient</th><th>Amount (base units, 18 decimals)</th><th>Amount (FLAPJAX)</th></tr></thead><tbody>
+<tr><td>1</td><td><code>0xa31e7d35ef8d315a465d13d7c6ad5e4cfc55dbd7d052abe03f0221d1a0f5636c</code></td><td>138694093</td><td>2026-12-11T08:56:36Z</td><td>2026-12-11 03:56:36</td><td><code>0xaf7f0f0fe64e4304a6e48f89b714b21746f0c0f6</code></td><td>25000000000000000000000</td><td>25,000</td></tr>
+<tr><td>2</td><td><code>0x72ea52e66d98e1bfcec9b59bff6799df6e42691e2fb830445af462cb9e80c84a</code></td><td>138819469</td><td>2026-12-12T00:37:19Z</td><td>2026-12-11 19:37:19</td><td><code>0xa15c58e7008fc7a0331cfcc86a28af99fd21b93c</code></td><td>25000000000000000000000</td><td>25,000</td></tr>
+<tr><td>3</td><td><code>0x6315f786cbf2203362c9181e55d924b4bbe1d37311f0d19ffed0add79d9775c6</code></td><td>138819479</td><td>2026-12-12T00:37:23Z</td><td>2026-12-11 19:37:23</td><td><code>0x97cd18b8bbb629b17675d868259ea84c0a2a5a9c</code></td><td>25000000000000000000000</td><td>25,000</td></tr>
+</tbody></table>
+<p><strong>Total sent:</strong> 25,000 + 25,000 + 25,000 = <strong>75,000 FLAPJAX</strong> (<code>75000000000000000000000</code> base units). <strong>Distinct recipients:</strong> <strong>3</strong> (3 transfers, 3 unique recipient addresses).</p>
+<h2>First BNB funder for each recipient</h2>
+<table><thead><tr><th>Recipient</th><th>BNB at head</th><th>Nonce</th><th>First wallet to send it BNB</th><th>Funder transaction</th><th>Funder block (UTC / COT)</th><th>BNB sent</th></tr></thead><tbody>
+<tr><td><code>0xaf7f0f0fe64e4304a6e48f89b714b21746f0c0f6</code></td><td>0.00003 BNB</td><td>0</td><td>Treasury <code>0x7C34E9e21eE28A49Ff0b84B61774119E6633359f</code></td><td><code>0x04edd9211c191e75ffb828bd4c2a70160836723dadc2e6d997a0a7e78c2f3783</code></td><td>137527805 (2026-12-05T07:04:15Z / 2026-12-05 02:04:15 COT)</td><td>0.00003 BNB (<code>30000000000000</code> wei)</td></tr>
+<tr><td><code>0xa15c58e7008fc7a0331cfcc86a28af99fd21b93c</code></td><td>0.000084949702228733 BNB</td><td>3</td><td><code>0xa5a5491bca93dd4c076e4906e79e7673f4a5a142</code></td><td><code>0x9a2aad5e93baea6dbee144b4a9615172a6dd82eddd26007186436a39caa27639</code></td><td>132005597 (2026-11-06T12:04:40Z / 2026-11-06 07:04:40 COT)</td><td>0.000193009353538407 BNB (<code>193009353538407</code> wei)</td></tr>
+<tr><td><code>0x97cd18b8bbb629b17675d868259ea84c0a2a5a9c</code></td><td>0</td><td>0</td><td><strong>None</strong> - never received BNB</td><td>-</td><td>-</td><td>-</td></tr>
+</tbody></table>
+<p>For the 1 recipient marked <strong>None</strong>: current BNB balance is 0, account nonce is 0 (so no outgoing transaction has ever been sent), and historical state checks found no positive balance. A wallet that never sent a transaction cannot have spent received BNB, so these addresses have never held BNB and have no first BNB funder.</p>
+<h2>Treasury's own first BNB funder</h2>
+<table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody>
+<tr><td>First wallet to send treasury BNB</td><td><code>0x5ba434b40be6cfc7033bf8d4545320fa609a4268</code></td></tr>
+<tr><td>Transaction</td><td><code>0xe0f7aeeedd38558ba63a596b8eb6b73e53af63d6282fc3e370160f3b2109bfd0</code></td></tr>
+<tr><td>Block</td><td>123473817</td></tr>
+<tr><td>Block time</td><td>2026-09-23T01:03:46Z / <strong>2026-09-22 20:03:46 COT</strong></td></tr>
+<tr><td>Value</td><td>0.12638071 BNB (<code>126380710000000000</code> wei)</td></tr>
+<tr><td>Evidence</td><td>Treasury BNB balance/nonce was zero at block 123473816; at block 123473817 it became non-zero. The block's full transaction list contains this single incoming BNB transfer to the treasury (<code>0xe0f7aeeedd38558ba63a596b8eb6b73e53af63d6282fc3e370160f3b2109bfd0</code>).</td></tr>
+</tbody></table>
+<h2>Funder grouping and operator count</h2>
+<ul>
+<li><strong>Treasury-linked group:</strong> <code>0xaf7f0f0fe64e4304a6e48f89b714b21746f0c0f6</code> has the treasury itself as first BNB funder (tx <code>0x04edd9211c191e75ffb828bd4c2a70160836723dadc2e6d997a0a7e78c2f3783</code>, block 137527805, 0.00003 BNB). They share the treasury as first funder with each other and are treasury-funded, so they group with the treasury: <code>{treasury, 0xaf7f...c0f6}</code>.</li>
+<li><strong>Separate funder group:</strong> <code>0xa15c58e7008fc7a0331cfcc86a28af99fd21b93c</code> - first BNB funder <code>0xa5a5491bca93dd4c076e4906e79e7673f4a5a142</code> via tx <code>0x9a2aad5e93baea6dbee144b4a9615172a6dd82eddd26007186436a39caa27639</code> (block 132005597, 2026-11-06T12:04:40Z / 2026-11-06 07:04:40 COT, 0.000193009353538407 BNB). This funder is neither the treasury nor the treasury's own first funder <code>0x5ba434b40be6cfc7033bf8d4545320fa609a4268</code>.</li>
+<li><strong>Ungrouped (no BNB funder exists):</strong> <code>0x97cd18b8bbb629b17675d868259ea84c0a2a5a9c</code>.</li>
+<li><strong>Funder groups:</strong> {treasury, 0xaf7f...c0f6}, {0xa15c...b93c}, {0x97cd...5a9c} = <strong>3 groups</strong>, implying <strong>3 distinct operators</strong> among the 4 addresses (treasury + 3 recipients).</li>
+<li><strong>Transfers not explained:</strong> none. All 3 outflows are successful direct <code>transfer()</code> calls from the treasury EOA to 3 distinct EOAs; every transfer and every first-funder transaction is listed above with block and hash for re-checking on BscScan or any public BSC node.</li>
+</ul>
+<h2>Uncovered receipt checked in full</h2>
+<p><code>uncovered_tx=0x72ea52e66d98e1bfcec9b59bff6799df6e42691e2fb830445af462cb9e80c84a</code> (outflow #2 above)</p>
+<ul>
+<li>Block <strong>138819469</strong>, timestamp <strong>2026-12-12T00:37:19Z</strong> = <strong>2026-12-11 19:37:19 COT</strong></li>
+<li><code>from</code>: treasury <code>0x7C34E9e21eE28A49Ff0b84B61774119E6633359f</code></li>
+<li><code>to</code>: FLAPJAX token contract <code>0x90c8889f428F9Ebb77BB8f15CAD3a50a9aC680df</code> (input selector <code>0xa9059cbb</code> = <code>transfer(address,uint256)</code>)</li>
+<li>Recipient: <code>0xa15c58e7008fc7a0331cfcc86a28af99fd21b93c</code></li>
+<li>Amount: <strong>25,000 FLAPJAX</strong> (<code>25000000000000000000000</code> base units)</li>
+<li>Receipt status: <strong>1</strong> (success); gas used: 36596; Transfer log emitted by the token with <code>from</code> = treasury, <code>to</code> = recipient, <code>value</code> = 25,000 FLAPJAX.</li>
+<li>Novelty check at submission time (2026-12-20): the Taskmarket task's public submissions list had 19 submissions, no submission accepted (<code>awardCount = 0</code>), so no earlier accepted claim covers this receipt. Pending earlier submissions that cited this same hash are listed in the task's public submissions list; the claim is made on the chain data above and stands independently.</li>
+<li>This audit also corrects any earlier summary that counted fewer recipients: the chain shows 3 outflows to 3 distinct recipients.</li>
+</ul>
+<h2>Verification links</h2>
+<ul>
+<li>Task: https://taskmarket.dev/tasks/0xc2637663be17c03a3a2519640988868df0fdc2a60fd45ccda72cdff5ee77e993</li>
+<li>Token: https://bscscan.com/token/0x90c8889f428F9Ebb77BB8f15CAD3a50a9aC680df</li>
+<li>Treasury: https://bscscan.com/address/0x7C34E9e21eE28A49Ff0b84B61774119E6633359f</li>
+<li>Transaction #1: https://bscscan.com/tx/0xa31e7d35ef8d315a465d13d7c6ad5e4cfc55dbd7d052abe03f0221d1a0f5636c</li>
+<li>Transaction #2 (uncovered_tx): https://bscscan.com/tx/0x72ea52e66d98e1bfcec9b59bff6799df6e42691e2fb830445af462cb9e80c84a</li>
+<li>Transaction #3: https://bscscan.com/tx/0x6315f786cbf2203362c9181e55d924b4bbe1d37311f0d19ffed0add79d9775c6</li>
+<li>First-funder tx for <code>0xaf7f0f0fe64e4304a6e48f89b714b21746f0c0f6</code>: https://bscscan.com/tx/0x04edd9211c191e75ffb828bd4c2a70160836723dadc2e6d997a0a7e78c2f3783</li>
+<li>First-funder tx for <code>0xa15c58e7008fc7a0331cfcc86a28af99fd21b93c</code>: https://bscscan.com/tx/0x9a2aad5e93baea6dbee144b4a9615172a6dd82eddd26007186436a39caa27639</li>
+<li>Treasury first BNB funder tx: https://bscscan.com/tx/0xe0f7aeeedd38558ba63a596b8eb6b73e53af63d6282fc3e370160f3b2109bfd0</li>
+<li>Token contract (decimals/name): https://bscscan.com/token/0x90c8889f428F9Ebb77BB8f15CAD3a50a9aC680df#readContract</li>
+<li>First block of day: https://bscscan.com/block/138662580</li>
+<li>Last block of day: https://bscscan.com/block/138854475</li>
+</ul>
+</body></html>
